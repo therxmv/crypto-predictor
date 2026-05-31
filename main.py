@@ -67,41 +67,60 @@ class TimeSeriesForecaster:
         self.normalized_fragments = np.array(self.normalized_fragments)
         print(f"Normalized {len(self.normalized_fragments)} fragments")
 
-    def visualize_fragments(self, num_samples=4):
-        print(f"Visualizing {num_samples} sample fragments...")
+    def visualize_som_matrix(self):
+        print("\nSOM Cluster Matrix (fragment counts per neuron):")
+        print("=" * 60)
 
-        fig, axes = plt.subplots(2, num_samples, figsize=(15, 6))
-        fig.suptitle('Original vs Normalized Fragments', fontsize=16)
+        cluster_map = {}
+        for fragment in self.normalized_fragments:
+            winner = self.som.winner(fragment)
+            cluster_map[winner] = cluster_map.get(winner, 0) + 1
 
-        # Select random fragments to visualize
-        indices = np.random.choice(len(self.fragments), num_samples, replace=False)
+        matrix = []
+        for i in range(self.som_x):
+            row = []
+            for j in range(self.som_y):
+                count = cluster_map.get((i, j), 0)
+                row.append(count)
+            matrix.append(row)
 
-        for idx, fragment_idx in enumerate(indices):
-            # Original fragment
-            axes[0, idx].plot(self.fragments[fragment_idx])
-            axes[0, idx].set_title(f'Original #{fragment_idx}')
-            axes[0, idx].set_xlabel('Day')
-            axes[0, idx].set_ylabel('Price')
-            axes[0, idx].grid(True, alpha=0.3)
+        print("     ", end="")
+        for j in range(self.som_y):
+            print(f"  C{j:2d}", end="")
+        print("\n     " + "-" * (6 * self.som_y))
 
-            # Normalized fragment
-            axes[1, idx].plot(self.normalized_fragments[fragment_idx])
-            axes[1, idx].set_title(f'Normalized #{fragment_idx}')
-            axes[1, idx].set_xlabel('Day')
-            axes[1, idx].set_ylabel('Normalized Value')
-            axes[1, idx].set_ylim(-0.1, 1.1)
-            axes[1, idx].grid(True, alpha=0.3)
+        for i in range(self.som_x):
+            print(f"R{i:2d} |", end="")
+            for j in range(self.som_y):
+                count = matrix[i][j]
+                if count > 0:
+                    print(f"  {count:3d}", end="")
+                else:
+                    print(f"    .", end="")
+            print()
 
-        plt.tight_layout()
+        print("=" * 60)
 
-        # Create results directory if it doesn't exist
-        results_dir = Path('results')
-        results_dir.mkdir(exist_ok=True)
+        active_counts = [count for count in cluster_map.values() if count > 0]
+        active_neurons = len(active_counts)
+        total_neurons = self.som_x * self.som_y
+        empty_neurons = total_neurons - active_neurons
 
-        output_path = results_dir / 'fragments_visualization.png'
-        plt.savefig(output_path, dpi=150)
-        print(f"Saved {output_path}")
-        plt.show()
+        if active_counts:
+            max_count = max(active_counts)
+            min_count = min(active_counts)
+            avg_count = sum(active_counts) / len(active_counts)
+        else:
+            max_count = min_count = avg_count = 0
+
+        print(f"\nSOM Cluster Statistics:")
+        print(f"  Total fragments: {len(self.normalized_fragments)}")
+        print(f"  Active neurons: {active_neurons}/{total_neurons}")
+        print(f"  Empty neurons: {empty_neurons}")
+        print(f"\nFragments per cluster:")
+        print(f"  Max: {max_count}")
+        print(f"  Min: {min_count}")
+        print(f"  Avg: {avg_count:.2f}")
 
     def train_som(self, iterations=10000, learning_rate=0.5):
         print(f"Training SOM ({self.som_x}x{self.som_y} grid) for {iterations} iterations...")
@@ -121,18 +140,6 @@ class TimeSeriesForecaster:
 
         print("SOM training completed")
 
-        self._show_cluster_distribution()
-
-    def _show_cluster_distribution(self):
-        cluster_counts = {}
-
-        for fragment in self.normalized_fragments:
-            winner = self.som.winner(fragment)
-            cluster_counts[winner] = cluster_counts.get(winner, 0) + 1
-
-        print(f"\nCluster distribution:")
-        print(f"  Active clusters: {len(cluster_counts)} / {self.som_x * self.som_y}")
-        print(f"  Avg fragments per active cluster: {len(self.normalized_fragments) / len(cluster_counts):.1f}")
 
     def predict(self, prefix_days=14):
         postfix_days = self.fragment_size - prefix_days
@@ -201,9 +208,11 @@ class TimeSeriesForecaster:
         ax.legend(fontsize=10)
         ax.grid(True, alpha=0.3)
 
+        ax.set_xticks(range(self.fragment_size))
+        ax.set_xlim(-0.5, self.fragment_size - 0.5)
+
         plt.tight_layout()
 
-        # Create results directory if it doesn't exist
         results_dir = Path('results')
         results_dir.mkdir(exist_ok=True)
 
@@ -216,16 +225,12 @@ class TimeSeriesForecaster:
 
 
 def main():
-    print("=" * 60)
-    print("Time Series Forecasting with Kohonen SOM")
-    print("=" * 60)
-
     CSV_PATH = 'data.csv'
-    FRAGMENT_SIZE = 21  # 3 weeks
-    SHIFT_SIZE = 7      # 1 week
-    SOM_X = 6           # Grid width
-    SOM_Y = 5           # Grid height
-    PREFIX_DAYS = 14    # Days for matching
+    FRAGMENT_SIZE = 21
+    SHIFT_SIZE = 7
+    SOM_X = 6
+    SOM_Y = 5
+    PREFIX_DAYS = 14
 
     if not Path(CSV_PATH).exists():
         print(f"\nERROR: {CSV_PATH} not found!")
@@ -251,13 +256,14 @@ def main():
     forecaster.load_data()
     forecaster.create_fragments()
     forecaster.normalize_fragments()
-    forecaster.visualize_fragments(num_samples=4)
 
     print("\n" + "=" * 60)
     print("Part 2: Clustering & Forecasting")
     print("=" * 60)
 
     forecaster.train_som(iterations=10000)
+    forecaster.visualize_som_matrix()
+
     prediction, actual, experimental_pattern = forecaster.predict(prefix_days=PREFIX_DAYS)
     rmse, mae = forecaster.evaluate_and_visualize(prediction, actual, experimental_pattern)
 

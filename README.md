@@ -50,11 +50,10 @@ The program will:
 1. Load data from `data.csv`
 2. Create and normalize 21-day fragments (shifted by 7 days)
 3. Train the Kohonen SOM
-4. Generate prediction for the last 7 days
-5. Display evaluation metrics (RMSE, MAE)
-6. Save visualizations to `results/` folder:
-   - `fragments_visualization.png` - Original vs normalized fragments
-   - `prediction_result.png` - Prediction vs actual values
+4. Display SOM cluster matrix (text visualization)
+5. Generate prediction for the last 7 days
+6. Display evaluation metrics (RMSE, MAE)
+7. Save prediction visualization to `results/prediction_result.png`
 
 ## Configuration
 
@@ -74,19 +73,38 @@ PREFIX_DAYS = 14    # Days used for pattern matching
 - Data loading statistics
 - Fragment creation summary
 - SOM training progress
-- Cluster distribution
+- **SOM Cluster Matrix** - Text visualization showing how fragments are distributed across neurons
 - Prediction metrics (RMSE, MAE)
 
+Example SOM matrix output:
+```
+SOM Cluster Matrix (fragment counts per neuron):
+============================================================
+       C 0  C 1  C 2  C 3  C 4
+     ------------------------------
+R 0 |   12   8    5    3    .
+R 1 |    7   15   10   6    2
+R 2 |    4   11   13   9    1
+R 3 |    .    3    8   14   11
+R 4 |    2    .    4    7   16
+R 5 |    5    1    .    2   18
+============================================================
+
+SOM Cluster Statistics:
+  Total fragments: 210
+  Active neurons: 28/30
+  Empty neurons: 2
+
+Fragments per cluster:
+  Max: 18
+  Min: 1
+  Avg: 7.50
+```
+
 ### Generated Files
-- `results/fragments_visualization.png` - Shows 4 random fragments before/after normalization
 - `results/prediction_result.png` - Compares prediction with actual values
 
 ### Example Output
-
-#### Fragment Visualization
-Shows original vs normalized 21-day patterns:
-
-![Fragments Visualization](results/fragments_visualization.png)
 
 #### Prediction Results
 Compares predicted vs actual prices:
@@ -163,7 +181,6 @@ data.reset_index()[['Date', 'Close']].rename(columns={'Date': 'date', 'Close': '
 ├── README.md                    # This file
 ├── data.csv                     # Your input data (not included)
 └── results/                     # Generated outputs
-    ├── fragments_visualization.png
     └── prediction_result.png
 ```
 
