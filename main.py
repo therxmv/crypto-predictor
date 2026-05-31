@@ -31,6 +31,8 @@ class TimeSeriesForecaster:
         if close_col is None:
             raise ValueError(f"CSV must have 'close' column. Found columns: {list(self.data.columns)}")
 
+        self.data = self.data[self.data[close_col].notna()]
+
         self.prices = self.data[close_col].values
         print(f"Loaded {len(self.prices)} price points")
 
@@ -122,7 +124,7 @@ class TimeSeriesForecaster:
         print(f"  Min: {min_count}")
         print(f"  Avg: {avg_count:.2f}")
 
-    def train_som(self, iterations=10000, learning_rate=0.5):
+    def train_som(self, iterations=10000, learning_rate=0.5, random_seed=42):
         print(f"Training SOM ({self.som_x}x{self.som_y} grid) for {iterations} iterations...")
 
         self.som = MiniSom(
@@ -131,7 +133,8 @@ class TimeSeriesForecaster:
             input_len=self.fragment_size,
             sigma=1.5,
             learning_rate=learning_rate,
-            neighborhood_function='gaussian'
+            neighborhood_function='gaussian',
+            random_seed=random_seed
         )
 
         self.som.random_weights_init(self.normalized_fragments)
@@ -162,7 +165,10 @@ class TimeSeriesForecaster:
         best_match_idx = np.argmin(distances)
         best_weight = weights[best_match_idx]
 
-        print(f"  Best matching cluster: #{best_match_idx}")
+        best_row = best_match_idx // self.som_y
+        best_col = best_match_idx % self.som_y
+
+        print(f"  Best matching cluster: R{best_row:2d}, C{best_col:2d} (index #{best_match_idx})")
         print(f"  Distance: {distances[best_match_idx]:.4f}")
 
         prediction_normalized = best_weight[prefix_days:]
@@ -228,8 +234,8 @@ def main():
     CSV_PATH = 'data.csv'
     FRAGMENT_SIZE = 21
     SHIFT_SIZE = 7
-    SOM_X = 6
-    SOM_Y = 5
+    SOM_X = 10
+    SOM_Y = 9
     PREFIX_DAYS = 14
 
     if not Path(CSV_PATH).exists():
@@ -261,7 +267,7 @@ def main():
     print("Part 2: Clustering & Forecasting")
     print("=" * 60)
 
-    forecaster.train_som(iterations=10000)
+    forecaster.train_som(iterations=100000)
     forecaster.visualize_som_matrix()
 
     prediction, actual, experimental_pattern = forecaster.predict(prefix_days=PREFIX_DAYS)
