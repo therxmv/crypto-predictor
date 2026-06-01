@@ -124,7 +124,8 @@ class DataPreparator:
         # Full time
         ax1 = plt.subplot(2, 2, 1)
         ax1.plot(self.dates, self.prices, 'b-', linewidth=1, alpha=0.7)
-        ax1.set_title('All Data', fontsize=14, fontweight='bold')
+        file_name = Path(self.csv_path).stem
+        ax1.set_title(f'All Data: {file_name}', fontsize=14, fontweight='bold')
         ax1.set_xlabel('Year', fontsize=11)
         ax1.set_ylabel('Price', fontsize=11)
         ax1.grid(True, alpha=0.3)
@@ -173,7 +174,7 @@ class DataPreparator:
 
 
 def main():
-    CSV_PATH = 'data.csv'
+    CSV_PATH = 'BTC-USD-14-23.csv'
     FRAGMENT_SIZE = 21
     SHIFT_SIZE = 7
 
