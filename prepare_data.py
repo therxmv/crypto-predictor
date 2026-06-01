@@ -1,7 +1,9 @@
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 from pathlib import Path
+
 
 class DataPreparator:
     def __init__(self, csv_path, fragment_size=21, shift_size=7):
@@ -9,44 +11,40 @@ class DataPreparator:
         self.fragment_size = fragment_size
         self.shift_size = shift_size
 
-        self.data = None
         self.prices = None
         self.dates = None
         self.fragments = []
         self.normalized_fragments = []
         self.fragment_params = []
-        self.fragment_dates = []
 
     def load_data(self):
         print(f"Loading data from {self.csv_path}...")
-        self.data = pd.read_csv(self.csv_path)
+        data = pd.read_csv(self.csv_path)
 
         close_col = None
-        for col in self.data.columns:
+        for col in data.columns:
             if col.lower() == 'close':
                 close_col = col
                 break
 
         if close_col is None:
-            raise ValueError(f"CSV must have 'close' column. Found columns: {list(self.data.columns)}")
+            raise ValueError(f"CSV must have 'close' column. Found columns: {list(data.columns)}")
 
         date_col = None
-        for col in self.data.columns:
+        for col in data.columns:
             if col.lower() in ['date', 'datetime', 'timestamp']:
                 date_col = col
                 break
 
         if date_col is None:
-            raise ValueError(f"CSV must have 'date' column. Found columns: {list(self.data.columns)}")
+            raise ValueError(f"CSV must have 'date' column. Found columns: {list(data.columns)}")
 
-        self.data[date_col] = pd.to_datetime(self.data[date_col])
+        data[date_col] = pd.to_datetime(data[date_col])
+        data = data[data[close_col].notna()]
+        data = data.sort_values(by=date_col).reset_index(drop=True)
 
-        self.data = self.data[self.data[close_col].notna()]
-
-        self.data = self.data.sort_values(by=date_col).reset_index(drop=True)
-
-        self.prices = self.data[close_col].values
-        self.dates = self.data[date_col].values
+        self.prices = data[close_col].values
+        self.dates = data[date_col].values
 
         print(f"Loaded {len(self.prices)} rows")
         print(f"Date range: {self.dates[0]} to {self.dates[-1]}")
@@ -83,15 +81,12 @@ class DataPreparator:
         print(f"\nCreating {self.fragment_size}-day fragments with {self.shift_size}-day shift...")
 
         self.fragments = []
-        self.fragment_dates = []
         num_prices = len(self.prices)
+        last_valid_index = num_prices - self.fragment_size + 1
 
-        for i in range(0, num_prices - self.fragment_size + 1, self.shift_size):
-            fragment = self.prices[i:i + self.fragment_size]
-            fragment_date_range = self.dates[i:i + self.fragment_size]
-
+        for start_index in range(0, last_valid_index, self.shift_size):
+            fragment = self.prices[start_index:start_index + self.fragment_size]
             self.fragments.append(fragment)
-            self.fragment_dates.append(fragment_date_range)
 
         print(f"Created {len(self.fragments)} fragments")
 
@@ -129,7 +124,6 @@ class DataPreparator:
         ax1.set_xlabel('Year', fontsize=11)
         ax1.set_ylabel('Price', fontsize=11)
         ax1.grid(True, alpha=0.3)
-        import matplotlib.dates as mdates
         ax1.xaxis.set_major_formatter(mdates.DateFormatter('%Y'))
         ax1.xaxis.set_major_locator(mdates.YearLocator())
         fig.autofmt_xdate()
