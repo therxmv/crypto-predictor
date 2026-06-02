@@ -1,4 +1,3 @@
-import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
@@ -18,8 +17,6 @@ class DataPredictor:
         self.training_fragments = None
         self.experimental_pattern = None
         self.experimental_params = None
-        self.prediction = None
-        self.actual = None
 
     def prepare_training_data(self):
         self.training_fragments = self.preparator.normalized_fragments[:-1]
@@ -50,40 +47,30 @@ class DataPredictor:
         print("=" * 90)
 
         cluster_counts = np.zeros((self.som_x, self.som_y), dtype=int)
-
         for fragment in self.training_fragments:
-            winner = self.som.winner(fragment)
-            cluster_counts[winner] += 1
+            cluster_counts[self.som.winner(fragment)] += 1
 
         header = "    " + "".join([f"    {i}" for i in range(self.som_y)])
         print(header)
         print("  " + "-" * 80)
 
         for i in range(self.som_x):
-            row = f"{i} |"
-            for j in range(self.som_y):
-                row += f"  {cluster_counts[i, j]:3d}"
+            row = f"{i} |" + "".join([f"  {cluster_counts[i, j]:3d}" for j in range(self.som_y)])
             print(row)
 
         print("=" * 90)
 
-        total_fragments = len(self.training_fragments)
         active_neurons = np.count_nonzero(cluster_counts)
-        empty_neurons = (self.som_x * self.som_y) - active_neurons
-        max_fragments = cluster_counts.max()
-        min_fragments = cluster_counts[cluster_counts > 0].min() if active_neurons > 0 else 0
-        avg_fragments = cluster_counts[cluster_counts > 0].mean() if active_neurons > 0 else 0
+        non_zero_counts = cluster_counts[cluster_counts > 0]
 
         print("\nSOM Cluster Statistics:")
-        print(f"  Total fragments: {total_fragments}")
+        print(f"  Total fragments: {len(self.training_fragments)}")
         print(f"  Active neurons: {active_neurons}/{self.som_x * self.som_y}")
-        print(f"  Empty neurons: {empty_neurons}")
+        print(f"  Empty neurons: {self.som_x * self.som_y - active_neurons}")
         print(f"\nFragments per cluster:")
-        print(f"  Max: {max_fragments}")
-        print(f"  Min: {min_fragments}")
-        print(f"  Avg: {avg_fragments:.2f}")
-
-        return cluster_counts
+        print(f"  Max: {cluster_counts.max()}")
+        print(f"  Min: {non_zero_counts.min() if len(non_zero_counts) > 0 else 0}")
+        print(f"  Avg: {non_zero_counts.mean() if len(non_zero_counts) > 0 else 0:.2f}")
 
     def find_match(self):
         exp_prefix = self.experimental_pattern[:self.prefix_days]
@@ -112,18 +99,13 @@ class DataPredictor:
 
         return exp_prefix, exp_postfix, predicted_normalized, best_cluster, best_position
 
-    def denormalize_prediction(self, predicted_normalized):
+    def denormalize(self, normalized_values):
         x_min, x_max = self.experimental_params
-
-        prediction = predicted_normalized * (x_max - x_min) + x_min
-
-        return prediction
+        return normalized_values * (x_max - x_min) + x_min
 
     def calculate_metrics(self, prediction, actual):
         rmse = np.sqrt(np.mean((prediction - actual) ** 2))
-
         mae = np.mean(np.abs(prediction - actual))
-
         mape = np.mean(np.abs((actual - prediction) / actual)) * 100
 
         print(f"\nRMSE: {rmse:.2f}")
@@ -133,10 +115,9 @@ class DataPredictor:
         return rmse, mae, mape
 
     def plot_results(self, exp_prefix, exp_postfix, prediction, best_cluster, rmse, mae, mape):
-        x_min, x_max = self.experimental_params
-        exp_prefix_denorm = exp_prefix * (x_max - x_min) + x_min
-        exp_postfix_denorm = exp_postfix * (x_max - x_min) + x_min
-        best_cluster_denorm = best_cluster * (x_max - x_min) + x_min
+        exp_prefix_denorm = self.denormalize(exp_prefix)
+        exp_postfix_denorm = self.denormalize(exp_postfix)
+        best_cluster_denorm = self.denormalize(best_cluster)
 
         all_days = np.arange(self.prefix_days + self.postfix_days)
         prefix_days = np.arange(self.prefix_days)
@@ -194,15 +175,12 @@ class DataPredictor:
     def predict(self):
         self.prepare_training_data()
         self.train_model()
-
         self.print_cluster_matrix()
 
-        exp_prefix, exp_postfix, predicted_normalized, best_cluster, best_position = self.find_match()
+        exp_prefix, exp_postfix, predicted_normalized, best_cluster, _ = self.find_match()
 
-        prediction = self.denormalize_prediction(predicted_normalized)
-
-        x_min, x_max = self.experimental_params
-        actual = exp_postfix * (x_max - x_min) + x_min
+        prediction = self.denormalize(predicted_normalized)
+        actual = self.denormalize(exp_postfix)
 
         rmse, mae, mape = self.calculate_metrics(prediction, actual)
         self.plot_results(exp_prefix, exp_postfix, prediction, best_cluster, rmse, mae, mape)

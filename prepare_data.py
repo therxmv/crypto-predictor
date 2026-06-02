@@ -49,29 +49,22 @@ class DataPreparator:
         print(f"Date range: {self.dates[0]} to {self.dates[-1]}")
 
     def check_and_fill_gaps(self):
-        df = pd.DataFrame({
-            'date': self.dates,
-            'close': self.prices
-        })
+        df = pd.DataFrame({'date': self.dates, 'close': self.prices})
         date_range = pd.date_range(start=df['date'].min(), end=df['date'].max(), freq='D')
 
-        existing_dates = set(df['date'].dt.date)
-        complete_dates = set(date_range.date)
-        missing_dates = sorted(complete_dates - existing_dates)
+        missing_count = len(date_range) - len(df)
 
-        if missing_dates:
-            print(f"Found {len(missing_dates)} missing dates")
+        if missing_count > 0:
+            print(f"Found {missing_count} missing dates")
 
             complete_df = pd.DataFrame({'date': date_range})
             complete_df = complete_df.merge(df, on='date', how='left')
-
-            complete_df['close'] = complete_df['close'].interpolate(method='linear')
-            complete_df['close'] = complete_df['close'].bfill().ffill()
+            complete_df['close'] = complete_df['close'].interpolate(method='linear').bfill().ffill()
 
             self.dates = complete_df['date'].values
             self.prices = complete_df['close'].values
 
-            print(f"Filled {len(missing_dates)} gaps with average values")
+            print(f"Filled {missing_count} gaps with interpolated values")
         else:
             print("No missing dates found - data is complete!")
 
@@ -80,19 +73,15 @@ class DataPreparator:
         self.fragments = []
         num_prices = len(self.prices)
 
-        remaining = (num_prices - self.fragment_size) % self.shift_size
-
-        skip_days = remaining
-        start_offset = skip_days
-
+        skip_days = (num_prices - self.fragment_size) % self.shift_size
         print(f"Skipping first {skip_days} days to align fragments")
 
         last_valid_index = num_prices - self.fragment_size + 1
-        for start_index in range(start_offset, last_valid_index, self.shift_size):
+        for start_index in range(skip_days, last_valid_index, self.shift_size):
             fragment = self.prices[start_index:start_index + self.fragment_size]
             self.fragments.append(fragment)
 
-        print(f"\nCreated {len(self.fragments)} fragments")
+        print(f"Created {len(self.fragments)} fragments")
 
     def normalize_fragments(self):
         self.normalized_fragments = []
