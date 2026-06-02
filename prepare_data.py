@@ -68,23 +68,30 @@ class DataPreparator:
             complete_df = pd.DataFrame({'date': date_range})
             complete_df = complete_df.merge(df, on='date', how='left')
 
-            complete_df['close'] = complete_df['close'].ffill()
+            complete_df['close'] = complete_df['close'].interpolate(method='linear')
+            complete_df['close'] = complete_df['close'].bfill().ffill()
 
             self.dates = complete_df['date'].values
             self.prices = complete_df['close'].values
 
-            print(f"Filled {len(missing_dates)} gaps with previous day's data")
+            print(f"Filled {len(missing_dates)} gaps with average values")
         else:
             print("No missing dates found - data is complete!")
 
     def create_fragments(self):
         print(f"\nCreating {self.fragment_size}-day fragments with {self.shift_size}-day shift...")
-
         self.fragments = []
         num_prices = len(self.prices)
-        last_valid_index = num_prices - self.fragment_size + 1
 
-        for start_index in range(0, last_valid_index, self.shift_size):
+        remaining = (num_prices - self.fragment_size) % self.shift_size
+
+        skip_days = remaining
+        start_offset = skip_days
+
+        print(f"Skipping first {skip_days} days to align fragments")
+
+        last_valid_index = num_prices - self.fragment_size + 1
+        for start_index in range(start_offset, last_valid_index, self.shift_size):
             fragment = self.prices[start_index:start_index + self.fragment_size]
             self.fragments.append(fragment)
 
