@@ -18,7 +18,6 @@ class DataPreparator:
         self.fragment_params = []
 
     def load_data(self):
-        print(f"Loading data from {self.csv_path}...")
         data = pd.read_csv(self.csv_path)
 
         close_col = None
@@ -50,8 +49,6 @@ class DataPreparator:
         print(f"Date range: {self.dates[0]} to {self.dates[-1]}")
 
     def check_and_fill_gaps(self):
-        print("\nChecking for missing dates...")
-
         df = pd.DataFrame({
             'date': self.dates,
             'close': self.prices
@@ -95,11 +92,9 @@ class DataPreparator:
             fragment = self.prices[start_index:start_index + self.fragment_size]
             self.fragments.append(fragment)
 
-        print(f"Created {len(self.fragments)} fragments")
+        print(f"\nCreated {len(self.fragments)} fragments")
 
     def normalize_fragments(self):
-        print("Normalizing fragments...")
-
         self.normalized_fragments = []
         self.fragment_params = []
 
@@ -119,8 +114,6 @@ class DataPreparator:
         print(f"Normalized {len(self.normalized_fragments)} fragments")
 
     def visualize_all(self):
-        print("\nCreating visualizations...")
-
         fig = plt.figure(figsize=(20, 8))
 
         # Full time
