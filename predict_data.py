@@ -114,10 +114,9 @@ class DataPredictor:
 
         return rmse, mae, mape
 
-    def plot_results(self, exp_prefix, exp_postfix, prediction, best_cluster, rmse, mae, mape):
+    def plot_results(self, exp_prefix, exp_postfix, prediction, best_cluster, rmse, mae, mape, cluster_position):
         exp_prefix_denorm = self.denormalize(exp_prefix)
         exp_postfix_denorm = self.denormalize(exp_postfix)
-        best_cluster_denorm = self.denormalize(best_cluster)
 
         all_days = np.arange(self.prefix_days + self.postfix_days)
         prefix_days = np.arange(self.prefix_days)
@@ -130,7 +129,7 @@ class DataPredictor:
         ax1 = fig1.add_subplot(111)
 
         ax1.plot(prefix_days, exp_prefix_denorm, 'black', linewidth=2, label='Префікс')
-        ax1.plot(postfix_days, exp_postfix_denorm, 'blue', linewidth=2, label='Постфікс', alpha=0.7)
+        ax1.plot(postfix_days, exp_postfix_denorm, 'blue', linewidth=2.5, label='Постфікс', alpha=0.7)
         ax1.plot(postfix_days, prediction, 'red', linestyle='dashed', linewidth=3, label='Прогноз')
 
         ax1.axvline(x=self.prefix_days - 0.5, color='gray', linestyle=':', linewidth=1.5, alpha=0.7)
@@ -149,17 +148,25 @@ class DataPredictor:
         plt.savefig(output_path1, dpi=150, bbox_inches='tight')
         print(f"\nSaved visualization: {output_path1}")
 
+        cluster_fragments = []
+        for fragment in self.training_fragments:
+            if self.som.winner(fragment) == cluster_position:
+                cluster_fragments.append(fragment)
+
         fig2 = plt.figure(figsize=(14, 6))
         ax2 = fig2.add_subplot(111)
 
-        exp_full = np.concatenate([exp_prefix_denorm, exp_postfix_denorm])
+        for fragment in cluster_fragments:
+            ax2.plot(all_days, fragment, 'black', linewidth=0.5, alpha=0.3)
 
-        ax2.plot(all_days, best_cluster_denorm, 'orange', linewidth=2, label='Closest Cluster')
-        ax2.plot(all_days, exp_full, 'blue', linewidth=2.5, label='Last Fragment')
+        ax2.plot(all_days, best_cluster, 'orange', linewidth=2.5, label='Ваговий вектор')
 
-        ax2.set_title('Last Fragment vs Closest Cluster', fontsize=12, fontweight='bold')
-        ax2.set_xlabel('Day', fontsize=10)
-        ax2.set_ylabel('Price', fontsize=10)
+        exp_full = np.concatenate([exp_prefix, exp_postfix])
+        ax2.plot(all_days, exp_full, 'blue', linewidth=3, label='Фрагмент')
+
+        ax2.set_title(f'Фрагмент vs Ваговий вектор (Cluster {cluster_position[0]} {cluster_position[1]})', fontsize=12, fontweight='bold')
+        ax2.set_xlabel('День', fontsize=10)
+        ax2.set_ylabel('Нормалізоване значення', fontsize=10)
         ax2.legend(fontsize=10, loc='best')
         ax2.grid(True, alpha=0.4)
         ax2.set_xticks(np.arange(0, self.prefix_days + self.postfix_days, 1))
@@ -177,13 +184,13 @@ class DataPredictor:
         self.train_model()
         self.print_cluster_matrix()
 
-        exp_prefix, exp_postfix, predicted_normalized, best_cluster, _ = self.find_match()
+        exp_prefix, exp_postfix, predicted_normalized, best_cluster, best_position = self.find_match()
 
         prediction = self.denormalize(predicted_normalized)
         actual = self.denormalize(exp_postfix)
 
         rmse, mae, mape = self.calculate_metrics(prediction, actual)
-        self.plot_results(exp_prefix, exp_postfix, prediction, best_cluster, rmse, mae, mape)
+        self.plot_results(exp_prefix, exp_postfix, prediction, best_cluster, rmse, mae, mape, best_position)
 
         return prediction, actual
 
