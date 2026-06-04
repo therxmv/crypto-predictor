@@ -105,12 +105,13 @@ class DataPredictor:
 
     def calculate_metrics(self, prediction, actual):
         mae = np.mean(np.abs(prediction - actual))
+        mape = np.mean(np.abs((actual - prediction) / actual)) * 100
 
-        print(f"\nСередня абсолютна похибка: ${mae:.2f}")
+        print(f"\nСередня похибка: ${mae:.2f} ({mape:.2f}%)")
 
-        return mae
+        return mae, mape
 
-    def plot_results(self, exp_prefix, exp_postfix, prediction, best_cluster, mae, cluster_position):
+    def plot_results(self, exp_prefix, exp_postfix, prediction, best_cluster, mae, mape, cluster_position):
         exp_prefix_denorm = self.denormalize(exp_prefix)
         exp_postfix_denorm = self.denormalize(exp_postfix)
 
@@ -130,7 +131,7 @@ class DataPredictor:
 
         ax1.axvline(x=self.prefix_days - 0.5, color='gray', linestyle=':', linewidth=1.5, alpha=0.7)
 
-        title = f'Prediction\nСередня абсолютна похибка: ${mae:.2f}'
+        title = f'Prediction\nСередня похибка: ${mae:.2f} ({mape:.2f}%)'
         ax1.set_title(title, fontsize=12, fontweight='bold')
         ax1.set_xlabel('Day', fontsize=10)
         ax1.set_ylabel('Price', fontsize=10)
@@ -187,8 +188,8 @@ class DataPredictor:
         prediction = self.denormalize(predicted_normalized)
         actual = self.denormalize(exp_postfix)
 
-        mae = self.calculate_metrics(prediction, actual)
-        self.plot_results(exp_prefix, exp_postfix, prediction, best_cluster, mae, best_position)
+        mae, mape = self.calculate_metrics(prediction, actual)
+        self.plot_results(exp_prefix, exp_postfix, prediction, best_cluster, mae, mape, best_position)
 
         return prediction, actual
 
