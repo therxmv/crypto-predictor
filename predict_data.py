@@ -6,7 +6,7 @@ from prepare_data import DataPreparator
 
 
 class DataPredictor:
-    def __init__(self, preparator, som_x=10, som_y=9, prefix_days=14, postfix_days=7):
+    def __init__(self, preparator, som_x=8, som_y=7, prefix_days=14, postfix_days=7):
         self.preparator = preparator
         self.som_x = som_x
         self.som_y = som_y
@@ -24,7 +24,7 @@ class DataPredictor:
         self.experimental_pattern = self.preparator.normalized_fragments[-1]
         self.experimental_params = self.preparator.fragment_params[-1]
 
-    def train_model(self, iterations=30000):
+    def train_model(self, iterations=10000):
         print(f"\nTraining SOM ({self.som_x}x{self.som_y} = {self.som_x * self.som_y} neurons) for {iterations} iterations...")
 
         input_len = self.preparator.fragment_size
@@ -106,7 +106,7 @@ class DataPredictor:
     def calculate_metrics(self, prediction, actual):
         mae = np.mean(np.abs(prediction - actual))
 
-        print(f"\nMAE: {mae:.2f}")
+        print(f"\nСередня абсолютна похибка: ${mae:.2f}")
 
         return mae
 
@@ -220,8 +220,6 @@ def main():
 
     predictor = DataPredictor(
         preparator=preparator,
-        som_x=6,
-        som_y=5,
         prefix_days=14,
         postfix_days=7
     )
