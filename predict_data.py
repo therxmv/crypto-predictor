@@ -6,7 +6,7 @@ from prepare_data import DataPreparator
 
 
 class DataPredictor:
-    def __init__(self, preparator, som_x=6, som_y=5, prefix_days=14, postfix_days=7):
+    def __init__(self, preparator, som_x=10, som_y=9, prefix_days=14, postfix_days=7):
         self.preparator = preparator
         self.som_x = som_x
         self.som_y = som_y
@@ -24,7 +24,7 @@ class DataPredictor:
         self.experimental_pattern = self.preparator.normalized_fragments[-1]
         self.experimental_params = self.preparator.fragment_params[-1]
 
-    def train_model(self, iterations=50000):
+    def train_model(self, iterations=30000):
         print(f"\nTraining SOM ({self.som_x}x{self.som_y} = {self.som_x * self.som_y} neurons) for {iterations} iterations...")
 
         input_len = self.preparator.fragment_size
@@ -104,17 +104,13 @@ class DataPredictor:
         return normalized_values * (x_max - x_min) + x_min
 
     def calculate_metrics(self, prediction, actual):
-        rmse = np.sqrt(np.mean((prediction - actual) ** 2))
         mae = np.mean(np.abs(prediction - actual))
-        mape = np.mean(np.abs((actual - prediction) / actual)) * 100
 
-        print(f"\nRMSE: {rmse:.2f}")
-        print(f"MAE: {mae:.2f}")
-        print(f"MAPE: {mape:.2f}%")
+        print(f"\nMAE: {mae:.2f}")
 
-        return rmse, mae, mape
+        return mae
 
-    def plot_results(self, exp_prefix, exp_postfix, prediction, best_cluster, rmse, mae, mape, cluster_position):
+    def plot_results(self, exp_prefix, exp_postfix, prediction, best_cluster, mae, cluster_position):
         exp_prefix_denorm = self.denormalize(exp_prefix)
         exp_postfix_denorm = self.denormalize(exp_postfix)
 
@@ -134,7 +130,7 @@ class DataPredictor:
 
         ax1.axvline(x=self.prefix_days - 0.5, color='gray', linestyle=':', linewidth=1.5, alpha=0.7)
 
-        title = f'Prediction\nRMSE (Середньоквадратична похибка): {rmse:.4f}\nMAE (Середня абсолютна похибка): {mae:.4f}\nMAPE (Середня абсолютна відсоткова похибка): {mape:.2f}%'
+        title = f'Prediction\nСередня абсолютна похибка: ${mae:.2f}'
         ax1.set_title(title, fontsize=12, fontweight='bold')
         ax1.set_xlabel('Day', fontsize=10)
         ax1.set_ylabel('Price', fontsize=10)
@@ -161,8 +157,10 @@ class DataPredictor:
 
         ax2.plot(all_days, best_cluster, 'orange', linewidth=2.5, label='Ваговий вектор')
 
-        exp_full = np.concatenate([exp_prefix, exp_postfix])
-        ax2.plot(all_days, exp_full, 'blue', linewidth=3, label='Фрагмент')
+        prefix_days_range = np.arange(self.prefix_days)
+        ax2.plot(prefix_days_range, exp_prefix, 'blue', linewidth=3, label='Фрагмент (префікс)')
+
+        ax2.axvline(x=self.prefix_days - 0.5, color='gray', linestyle=':', linewidth=1.5, alpha=0.7)
 
         ax2.set_title(f'Фрагмент vs Ваговий вектор (Cluster {cluster_position[0]} {cluster_position[1]})', fontsize=12, fontweight='bold')
         ax2.set_xlabel('День', fontsize=10)
@@ -189,8 +187,8 @@ class DataPredictor:
         prediction = self.denormalize(predicted_normalized)
         actual = self.denormalize(exp_postfix)
 
-        rmse, mae, mape = self.calculate_metrics(prediction, actual)
-        self.plot_results(exp_prefix, exp_postfix, prediction, best_cluster, rmse, mae, mape, best_position)
+        mae = self.calculate_metrics(prediction, actual)
+        self.plot_results(exp_prefix, exp_postfix, prediction, best_cluster, mae, best_position)
 
         return prediction, actual
 
